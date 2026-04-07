@@ -1,0 +1,369 @@
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy import stats
+import warnings
+warnings.filterwarnings('ignore')
+
+# ===================== ДАННЫЕ =====================
+
+# Данные из работы №1: International Tourism Receipts (USD billion) 2023
+receipts_data = {
+    'Spain': 92.0, 'United Kingdom': 72.0, 'France': 71.2, 'Italy': 55.9,
+    'Türkiye': 50.1, 'Portugal': 27.5, 'Greece': 22.3,
+    'Poland': 15.0, 'Hungary': 7.9, 'Ireland': 7.5,
+    'Israel': 5.2, 'Albania': 4.5, 'Bulgaria': 4.2, 'Georgia': 4.1,
+    'Cyprus': 3.7, 'Armenia': 3.1, 'Iceland': 3.1,
+    'Kazakhstan': 2.3, 'Malta': 2.1,
+    'Montenegro': 1.6, 'Azerbaijan': 1.5, 'Estonia': 1.4,
+    'Lithuania': 1.7, 'Ukraine': 0.86, 'Andorra': 2.5
+}
+
+# Дополнительные данные 1: International Tourist Arrivals (million) 2023, серия TF
+arrivals_data = {
+    'France': 100.0, 'Spain': 85.2, 'Italy': 57.3, 'Türkiye': 55.2,
+    'United Kingdom': 37.2, 'Greece': 32.7,
+    'Portugal': 26.5, 'Poland': 19.0, 'Hungary': 12.9,
+    'Albania': 9.7, 'Bulgaria': 8.1,
+    'Ireland': 6.3, 'Georgia': 4.7,
+    'Andorra': 4.0, 'Cyprus': 3.8, 'Israel': 3.0, 'Malta': 3.0,
+    'Montenegro': 2.4, 'Estonia': 2.4, 'Lithuania': 2.4,
+    'Ukraine': 2.3, 'Armenia': 2.3, 'Iceland': 2.2,
+    'Azerbaijan': 1.4, 'Kazakhstan': 9.9
+}
+
+# Дополнительные данные 2: Receipts per Arrival (USD) 2023
+rpa_data = {
+    'United Kingdom': 1934, 'Israel': 1734,
+    'Iceland': 1397, 'Armenia': 1345,
+    'Ireland': 1198, 'Spain': 1080, 'Azerbaijan': 1064,
+    'Portugal': 1039, 'Italy': 976, 'Cyprus': 951,
+    'Türkiye': 908, 'Georgia': 883,
+    'Poland': 790, 'Malta': 719, 'France': 712, 'Lithuania': 707,
+    'Greece': 680, 'Montenegro': 666, 'Andorra': 619, 'Hungary': 609,
+    'Estonia': 597, 'Bulgaria': 513, 'Albania': 463, 'Ukraine': 365,
+    'Kazakhstan': 229
+}
+
+# Пересечение: страны, имеющиеся во всех 3 наборах (только TF)
+countries = sorted(set(receipts_data) & set(arrivals_data) & set(rpa_data))
+n = len(countries)
+print(f"Объём выборки (пересечение, серия TF): n = {n}")
+print(f"Страны: {countries}")
+
+receipts = np.array([receipts_data[c] for c in countries])
+arrivals = np.array([arrivals_data[c] for c in countries])
+rpa = np.array([rpa_data[c] for c in countries])
+
+
+# ===================== РИСУНОК 1: Гистограмма прибытий =====================
+
+idx = np.argsort(arrivals)[::-1]
+plt.figure(figsize=(12, 8))
+plt.barh(range(n), arrivals[idx], color='#4472C4')
+plt.yticks(range(n), [countries[i] for i in idx], fontsize=9)
+plt.gca().invert_yaxis()
+plt.xlabel('Прибытия туристов, млн чел.')
+plt.title('Международные прибытия туристов в страны Европы, 2023 г. (серия TF)')
+for i, v in enumerate(arrivals[idx]):
+    plt.text(v + 0.3, i, f'{v:.1f}', va='center', fontsize=7)
+plt.tight_layout()
+plt.savefig('fig1_arrivals.png', dpi=150)
+plt.show()
+
+print(f"\nВсего стран: {n}")
+print(f"Общее количество туристов: {arrivals.sum():.1f} млн чел.")
+print(f"Максимум: {countries[idx[0]]}, {arrivals[idx[0]]:.1f} млн чел.")
+print(f"Минимум: {countries[idx[-1]]}, {arrivals[idx[-1]]:.1f} млн чел.")
+
+
+# ===================== РИСУНОК 2: Гистограмма RPA =====================
+
+idx_rpa = np.argsort(rpa)[::-1]
+plt.figure(figsize=(12, 8))
+plt.barh(range(n), rpa[idx_rpa], color='#ED7D31')
+plt.yticks(range(n), [countries[i] for i in idx_rpa], fontsize=9)
+plt.gca().invert_yaxis()
+plt.xlabel('Поступления на одного туриста, USD')
+plt.title('Средний доход на одного туриста в странах Европы, 2023 г.')
+for i, v in enumerate(rpa[idx_rpa]):
+    plt.text(v + 10, i, f'{int(v)}', va='center', fontsize=7)
+plt.tight_layout()
+plt.savefig('fig2_rpa.png', dpi=150)
+plt.show()
+
+
+# ===================== КРИТЕРИЙ 1: ШАПИРО-УИЛКА =====================
+
+print("\n" + "="*60)
+print("КРИТЕРИЙ 1: ШАПИРО-УИЛКА")
+print("="*60)
+
+W, p_value = stats.shapiro(receipts)
+print(f"Статистика W = {W:.4f}")
+print(f"p-value = {p_value:.6f}")
+print(f"Уровень значимости α = 0.05")
+if p_value < 0.05:
+    print("p-value < α => H0 отвергается. Данные НЕ распределены нормально.")
+else:
+    print("p-value >= α => H0 не отвергается.")
+
+# Рисунок 3: гистограмма распределения
+plt.figure(figsize=(10, 6))
+plt.hist(receipts, bins=8, density=True, alpha=0.7, color='#4472C4',
+         edgecolor='black', label='Эмпирические данные')
+x_line = np.linspace(min(receipts)-5, max(receipts)+5, 200)
+plt.plot(x_line, stats.norm.pdf(x_line, np.mean(receipts), np.std(receipts)),
+         'r-', linewidth=2, label=f'Норм. распределение')
+plt.axvline(np.mean(receipts), color='green', linestyle='-', linewidth=1.5,
+            label=f'Среднее: {np.mean(receipts):.2f} млрд $')
+plt.axvline(np.median(receipts), color='red', linestyle='--', linewidth=1.5,
+            label=f'Медиана: {np.median(receipts):.2f} млрд $')
+plt.xlabel('Поступления от туризма, млрд USD')
+plt.ylabel('Плотность')
+plt.title('Распределение поступлений от туризма (2023)')
+plt.legend()
+plt.tight_layout()
+plt.savefig('fig3_shapiro.png', dpi=150)
+plt.show()
+
+
+# ===================== КРИТЕРИЙ 2: КОРРЕЛЯЦИЯ СПИРМЕНА =====================
+
+print("\n" + "="*60)
+print("КРИТЕРИЙ 2: КОРРЕЛЯЦИЯ СПИРМЕНА (Arrivals vs Receipts)")
+print("="*60)
+
+rho, p_value = stats.spearmanr(arrivals, receipts, alternative='two-sided')
+print(f"Коэффициент ρs = {rho:.4f}")
+print(f"p-value = {p_value:.8f}")
+if p_value < 0.05:
+    print("p-value < α => Связь статистически значима.")
+    if rho > 0:
+        print("ρs > 0 => Прямая (положительная) связь.")
+    else:
+        print("ρs < 0 => Обратная (отрицательная) связь.")
+
+# Рисунок 4: диаграмма рассеяния
+plt.figure(figsize=(10, 7))
+plt.scatter(arrivals, receipts, color='#4472C4', alpha=0.7, s=60, edgecolors='navy')
+z = np.polyfit(arrivals, receipts, 1)
+x_fit = np.linspace(min(arrivals), max(arrivals), 100)
+plt.plot(x_fit, np.poly1d(z)(x_fit), '--', color='#4472C4', alpha=0.5, label='Тренд')
+for i, c in enumerate(countries):
+    if arrivals[i] > 25 or receipts[i] > 30:
+        plt.annotate(c, (arrivals[i], receipts[i]), fontsize=7, xytext=(5,5),
+                     textcoords='offset points')
+plt.xlabel('Туристы, млн чел.')
+plt.ylabel('Поступления, млрд USD')
+plt.title('Связь турпотока и поступлений от туризма')
+plt.legend()
+plt.tight_layout()
+plt.savefig('fig4_spearman.png', dpi=150)
+plt.show()
+
+
+# ===================== КРИТЕРИЙ 3: МАННА-УИТНИ =====================
+
+print("\n" + "="*60)
+print("КРИТЕРИЙ 3: МАННА-УИТНИ")
+print("="*60)
+
+med_arr = np.median(arrivals)
+print(f"Медиана турпотока: {med_arr} млн чел.")
+high_mask = arrivals >= med_arr
+low_mask = arrivals < med_arr
+r_high = receipts[high_mask]
+r_low = receipts[low_mask]
+print(f"Высокий турпоток ({sum(high_mask)} стран): {sorted([countries[i] for i in range(n) if high_mask[i]])}")
+print(f"Низкий турпоток ({sum(low_mask)} стран): {sorted([countries[i] for i in range(n) if low_mask[i]])}")
+
+U, p_value = stats.mannwhitneyu(r_high, r_low, alternative='two-sided')
+print(f"U = {U:.1f}")
+print(f"p-value = {p_value:.6f}")
+print(f"Медиана поступлений (высокий): {np.median(r_high):.2f} млрд")
+print(f"Медиана поступлений (низкий): {np.median(r_low):.2f} млрд")
+if p_value < 0.05:
+    print("p-value < α => H0 отвергается. Распределения различаются.")
+
+# Рисунок 5: боксплот
+fig, ax = plt.subplots(figsize=(10, 5))
+bp = ax.boxplot([r_high, r_low], vert=False, patch_artist=True,
+                labels=['Высокий турпоток', 'Низкий турпоток'],
+                medianprops=dict(color='darkred', linewidth=2))
+bp['boxes'][0].set_facecolor('#4472C4'); bp['boxes'][0].set_alpha(0.6)
+bp['boxes'][1].set_facecolor('#ED7D31'); bp['boxes'][1].set_alpha(0.6)
+ax.set_xlabel('Поступления от туризма, млрд USD')
+ax.set_title('Поступления в странах с разным турпотоком')
+plt.tight_layout()
+plt.savefig('fig5_mannwhitney.png', dpi=150)
+plt.show()
+
+
+# ===================== КРИТЕРИЙ 4: КРАСКЕЛА-УОЛЛИСА =====================
+
+print("\n" + "="*60)
+print("КРИТЕРИЙ 4: КРАСКЕЛА-УОЛЛИСА (по субрегионам)")
+print("="*60)
+
+# Субрегионы (только из наших 25 TF-стран)
+western = ['France', 'Ireland', 'Iceland', 'Malta', 'United Kingdom']
+southern = ['Spain', 'Italy', 'Portugal', 'Greece', 'Türkiye', 'Cyprus',
+            'Montenegro', 'Albania', 'Andorra', 'Bulgaria']
+eastern = ['Poland', 'Hungary', 'Estonia', 'Lithuania', 'Ukraine',
+           'Armenia', 'Azerbaijan', 'Georgia', 'Kazakhstan']
+# Israel excluded
+
+w_r = [receipts_data[c] for c in western]
+s_r = [receipts_data[c] for c in southern]
+e_r = [receipts_data[c] for c in eastern]
+
+print(f"Западная/Северная Европа ({len(w_r)}): {western}")
+print(f"Южная Европа ({len(s_r)}): {southern}")
+print(f"Восточная Европа и ЦА ({len(e_r)}): {eastern}")
+
+H, p_value = stats.kruskal(w_r, s_r, e_r)
+print(f"H = {H:.3f}")
+print(f"p-value = {p_value:.4f}")
+print(f"Медианы: Запад={np.median(w_r):.1f}, Юг={np.median(s_r):.1f}, Восток/ЦА={np.median(e_r):.1f}")
+if p_value < 0.05:
+    print("p-value < α => H0 отвергается. Субрегионы различаются.")
+
+# Рисунок 6: боксплот
+fig, ax = plt.subplots(figsize=(10, 5))
+bp = ax.boxplot([w_r, s_r, e_r], vert=False, patch_artist=True,
+                labels=['Западная/Северная\nЕвропа', 'Южная Европа',
+                        'Восточная Европа\nи Центр. Азия'],
+                medianprops=dict(color='darkred', linewidth=2))
+for patch, c in zip(bp['boxes'], ['#4472C4','#ED7D31','#70AD47']):
+    patch.set_facecolor(c); patch.set_alpha(0.6)
+ax.set_xlabel('Поступления от туризма, млрд USD')
+ax.set_title('Поступления от туризма по субрегионам')
+plt.tight_layout()
+plt.savefig('fig6_kruskal.png', dpi=150)
+plt.show()
+
+
+# ===================== ДОПОЛНИТЕЛЬНАЯ ЧАСТЬ =====================
+
+# ---------- Критерий Кендалла ----------
+print("\n" + "="*60)
+print("ДОП: КРИТЕРИЙ КЕНДАЛЛА (подтверждение Спирмена)")
+print("="*60)
+
+tau, p_value = stats.kendalltau(arrivals, receipts, alternative='two-sided')
+print(f"τ = {tau:.4f}, p-value = {p_value:.8f}")
+
+# ---------- Медианный критерий ----------
+print("\n" + "="*60)
+print("ДОП: МЕДИАННЫЙ КРИТЕРИЙ (подтверждение Манна-Уитни)")
+print("="*60)
+
+stat, p_value, med, table = stats.median_test(r_high, r_low)
+print(f"χ² = {stat:.3f}, p-value = {p_value:.6f}, общая медиана = {med:.2f}")
+
+# ---------- Вилкоксон (Receipts vs RPA, связные выборки) ----------
+print("\n" + "="*60)
+print("ДОП: КРИТЕРИЙ ВИЛКОКСОНА (Receipts vs RPA — связные выборки)")
+print("="*60)
+
+# Нормализуем: переведём receipts в USD (млрд -> млн USD = *1000),
+# чтобы сравнить с RPA нет смысла — они в разных единицах.
+# Вилкоксон применяется для сравнения ПАРНЫХ данных.
+# Сравним ранги: занимает ли страна одинаковое место в рейтинге по Receipts и по RPA?
+# Или проще: сравним receipts и arrivals как парные (доходы vs поток — связные, одна страна)
+
+# Лучше: сравним Receipts и Arrivals как связные выборки
+# (стандартизируем обе переменные, чтобы масштабы совпали)
+receipts_std = (receipts - np.mean(receipts)) / np.std(receipts)
+arrivals_std = (arrivals - np.mean(arrivals)) / np.std(arrivals)
+
+W_stat, p_value = stats.wilcoxon(receipts_std, arrivals_std, alternative='two-sided')
+print(f"W = {W_stat:.1f}")
+print(f"p-value = {p_value:.6f}")
+print(f"Медиана стандартизированных Receipts: {np.median(receipts_std):.3f}")
+print(f"Медиана стандартизированных Arrivals: {np.median(arrivals_std):.3f}")
+if p_value >= 0.05:
+    print("p-value >= α => H0 не отвергается. Распределения схожи.")
+else:
+    print("p-value < α => H0 отвергается. Распределения различаются.")
+
+# Рисунок 7: боксплот Вилкоксон
+fig, ax = plt.subplots(figsize=(10, 5))
+bp = ax.boxplot([receipts_std, arrivals_std], vert=False, patch_artist=True,
+                labels=['Поступления\n(станд.)', 'Прибытия\n(станд.)'],
+                medianprops=dict(color='darkred', linewidth=2))
+bp['boxes'][0].set_facecolor('#4472C4'); bp['boxes'][0].set_alpha(0.6)
+bp['boxes'][1].set_facecolor('#ED7D31'); bp['boxes'][1].set_alpha(0.6)
+ax.set_xlabel('Стандартизированные значения')
+ax.set_title('Сравнение поступлений и прибытий (парные данные)')
+plt.tight_layout()
+plt.savefig('fig7_wilcoxon.png', dpi=150)
+plt.show()
+
+
+# ---------- Спирмен для Receipts vs RPA ----------
+print("\n" + "="*60)
+print("ДОП: СПИРМЕН (Receipts vs RPA)")
+print("="*60)
+
+rho_rpa, p_value = stats.spearmanr(receipts, rpa, alternative='two-sided')
+print(f"ρs = {rho_rpa:.4f}, p-value = {p_value:.6f}")
+
+# Рисунок 8: рассеяние Receipts vs RPA
+plt.figure(figsize=(10, 7))
+plt.scatter(receipts, rpa, color='#ED7D31', alpha=0.7, s=60, edgecolors='brown')
+z2 = np.polyfit(receipts, rpa, 1)
+x_fit2 = np.linspace(min(receipts), max(receipts), 100)
+plt.plot(x_fit2, np.poly1d(z2)(x_fit2), '--', color='#ED7D31', alpha=0.5, label='Тренд')
+for i, c in enumerate(countries):
+    if rpa[i] > 1500 or receipts[i] > 40:
+        plt.annotate(c, (receipts[i], rpa[i]), fontsize=7, xytext=(5,5),
+                     textcoords='offset points')
+plt.xlabel('Поступления от туризма, млрд USD')
+plt.ylabel('Поступления на одного туриста, USD')
+plt.title('Связь общих поступлений и дохода на одного туриста')
+plt.legend()
+plt.tight_layout()
+plt.savefig('fig8_receipts_rpa.png', dpi=150)
+plt.show()
+
+
+# ---------- Краскела-Уоллиса для RPA ----------
+print("\n" + "="*60)
+print("ДОП: КРАСКЕЛА-УОЛЛИСА (RPA по субрегионам)")
+print("="*60)
+
+w_rpa = [rpa_data[c] for c in western]
+s_rpa = [rpa_data[c] for c in southern]
+e_rpa = [rpa_data[c] for c in eastern]
+H_rpa, p_value = stats.kruskal(w_rpa, s_rpa, e_rpa)
+print(f"H = {H_rpa:.3f}, p-value = {p_value:.4f}")
+print(f"Медианы: Запад={np.median(w_rpa):.0f}, Юг={np.median(s_rpa):.0f}, Восток/ЦА={np.median(e_rpa):.0f}")
+
+# Рисунок 9: боксплот RPA по субрегионам
+fig, ax = plt.subplots(figsize=(10, 5))
+bp = ax.boxplot([w_rpa, s_rpa, e_rpa], vert=False, patch_artist=True,
+                labels=['Западная/Северная\nЕвропа', 'Южная Европа',
+                        'Восточная Европа\nи Центр. Азия'],
+                medianprops=dict(color='darkred', linewidth=2))
+for patch, c in zip(bp['boxes'], ['#4472C4','#ED7D31','#70AD47']):
+    patch.set_facecolor(c); patch.set_alpha(0.6)
+ax.set_xlabel('Поступления на одного туриста, USD')
+ax.set_title('Средний доход на туриста по субрегионам')
+plt.tight_layout()
+plt.savefig('fig9_rpa_kruskal.png', dpi=150)
+plt.show()
+
+
+# ---------- Манна-Уитни для RPA ----------
+print("\n" + "="*60)
+print("ДОП: МАННА-УИТНИ (RPA: высокий vs низкий турпоток)")
+print("="*60)
+
+rpa_high = rpa[high_mask]
+rpa_low = rpa[low_mask]
+U_rpa, p_value = stats.mannwhitneyu(rpa_high, rpa_low, alternative='two-sided')
+print(f"U = {U_rpa:.1f}, p-value = {p_value:.6f}")
+print(f"Медиана RPA (высокий): {np.median(rpa_high):.0f}, (низкий): {np.median(rpa_low):.0f}")
+
+print("\n\n=== ГОТОВО ===")
